@@ -36,6 +36,7 @@ Open **https://hemeshkanth.github.io/editor.html** (or `editor.html` from a loca
 - **Middle:** the fields. Every line is editable. Projects have a card, quick facts, a cover image, a deck/report/game, and a case study made of blocks (text, image, gallery, quote, list, note). Drag ⠿ or use ↑ ↓ to reorder. Undo with Ctrl/Cmd+Z.
 - **Right:** the live site with your changes, jumping to the part you are editing.
 - **Images:** click “upload image…” or drop a picture on the thumbnail. Large photos are resized to 2000px.
+- **Videos:** add a **video** block. Upload an MP4 (up to 40 MB, best under 15 MB), or paste a YouTube or Vimeo link for longer films. Choose “quiet loop” for a silent moving picture, or “player” for a video with sound and controls.
 - **PDFs:** for a report or deck, choose it under “deck, report or game” and upload the PDF. It becomes one image per page.
 - Your draft is saved in this browser as you type, including new images, until you publish.
 
@@ -56,4 +57,4 @@ The sun/moon button in the header switches between day, sunset, night and sunris
 
 ## What is not in the editor (yet)
 
-The 3D itself: the story path, the fish, the vehicles and the city all live in `js/film.js`. The five 3D bubble icons on the road are drawn for the project ids `flock`, `ruhi`, `ennore`, `kottakkal` and `museum`. A new project gets a simple arch icon.
+The 3D itself: the story path, the fish, the vehicles and the city all live in `js/film.js`. The 3D bubble icons on the road are drawn for the project ids `flock`, `ruhi`, `ennore` and `kottakkal`. A new project gets a simple arch icon.

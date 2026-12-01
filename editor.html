@@ -106,6 +106,8 @@ textarea { resize: vertical; min-height: 60px; line-height: 1.5; }
 .pages img { height: 60px; border: 1px solid var(--line); }
 kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); padding: 0 4px; background: var(--white); }
 @media (max-width: 1100px) { .app { grid-template-columns: 180px minmax(0, 1fr); } .preview { display: none; } }
+.vid .thumb video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.vid .thumb .vlink { font-size: 11px; padding: 6px; word-break: break-all; }
 </style>
 </head>
 <body>
@@ -264,6 +266,36 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
       <div class="field"><label>file ${files.has(src) ? '<span class="pend">not published yet</span>' : ''}</label><input type="text" value="${esc(src)}" data-srcin placeholder="assets/photo.jpg or https://…"></div>
       <div class="acts"><button class="btn small" data-pick type="button">upload image…</button>${src ? '<button class="btn small ghost danger" data-clear type="button">remove image</button>' : ''}</div></div></div>`;
   }
+  // ---- videos: a short clip uploaded to the site, or a YouTube / Vimeo link
+  const isLink = v => /^https?:\/\//.test(v || '');
+  function videoField(path, o = {}) {
+    const obj = getP(path) || {}; const src = obj.src || '', pend = files.has(src);
+    const mb = pend ? (files.get(src).blob.size / 1048576).toFixed(1) + ' MB' : '';
+    const prev = !src ? 'no video yet<br>drop one here' : isLink(src) ? `<span class="vlink">▶ ${esc(src.replace(/^https?:\/\/(www\.)?/, '').slice(0, 40))}</span>` : `<video src="${esc(fileURL(src))}" muted playsinline preload="metadata"></video>`;
+    return `<div class="img vid" data-vid="${path.join('.')}" data-prefix="${esc(o.prefix || 'site')}"><div class="thumb" title="drop a video here">${prev}</div>
+      <div>${input('caption', [...path, 'cap'], { ph: 'what happens in the video' })}
+      <div class="field"><label>file or link ${pend ? `<span class="pend">not published yet · ${mb}</span>` : ''}</label><input type="text" value="${esc(src)}" data-srcin placeholder="assets/clip.mp4, or a YouTube / Vimeo link"></div>
+      ${isLink(src) ? '' : `<div class="field"><label>how it plays</label><select data-vmode><option value="loop" ${obj.mode !== 'player' ? 'selected' : ''}>quiet loop (plays by itself, no sound, like a moving picture)</option><option value="player" ${obj.mode === 'player' ? 'selected' : ''}>player (press play, with sound)</option></select></div>`}
+      <p class="help">Uploads: MP4, up to 40 MB (best under 15 MB). For longer films, upload to YouTube or Vimeo (unlisted is fine) and paste the link instead.</p>
+      <div class="acts"><button class="btn small" data-pick type="button">upload video…</button>${src ? '<button class="btn small ghost danger" data-clear type="button">remove video</button>' : ''}</div></div></div>`;
+  }
+  function wireVideos(root) {
+    $$('.vid[data-vid]', root).forEach(box => {
+      const path = box.dataset.vid.split('.').map(k => /^\d+$/.test(k) ? +k : k), prefix = box.dataset.prefix;
+      const take = (file) => {
+        if (!file || !/^video\//.test(file.type)) return toast('That is not a video', true);
+        const mb = file.size / 1048576; if (mb > 40) return toast(`That video is ${mb.toFixed(0)} MB. Keep uploads under 40 MB: shorten or compress it, or use a YouTube / Vimeo link.`, true);
+        const ext = /webm/.test(file.type) ? 'webm' : /quicktime/.test(file.type) ? 'mov' : 'mp4';
+        const pth = `assets/${slug(prefix)}-${slug(file.name)}-${rid()}.${ext}`; addFile(pth, file); getP(path).src = pth; changed({ soon: true }); render();
+        toast(mb > 15 ? `video added (${mb.toFixed(0)} MB). It will work, but pages load faster under 15 MB.` : 'video added. It goes online when you publish.');
+      };
+      $('[data-pick]', box).onclick = () => pickFile('video/mp4,video/webm,video/quicktime', take);
+      const clr = $('[data-clear]', box); if (clr) clr.onclick = () => { getP(path).src = ''; changed(); render(); };
+      const si = $('[data-srcin]', box); si.onchange = () => { getP(path).src = si.value.trim(); changed(); render(); };
+      const vm = $('[data-vmode]', box); if (vm) vm.onchange = () => { getP(path).mode = vm.value; changed(); };
+      const th = $('.thumb', box); th.ondragover = e => { e.preventDefault(); th.classList.add('drop'); }; th.ondragleave = () => th.classList.remove('drop'); th.ondrop = e => { e.preventDefault(); th.classList.remove('drop'); take(e.dataTransfer.files[0]); };
+    });
+  }
   function wireImages(root) {
     $$('.img[data-img]', root).forEach(box => {
       const path = box.dataset.img.split('.').map(k => /^\d+$/.test(k) ? +k : k), prefix = box.dataset.prefix;
@@ -347,11 +379,11 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
       <h3>deck, report or game</h3>${mediaEditor(i)}
       <h3>case study, block by block</h3>
       <p class="help">The case study is a column of blocks. Drag ⠿ or use ↑ ↓ to reorder.</p>
-      ${list([...P, 'blocks'], (b, j, bp) => blockEditor(b, bp, pr), { title: b => ({ text: 'text', quote: 'quote', list: 'list', image: 'image', gallery: 'gallery', demo: 'note' }[b.t] || b.t) + (b.h ? ' · ' + b.h : b.q ? ' · ' + b.q.slice(0, 40) : '') })}
-      <div class="adders">${[['text', '+ text'], ['image', '+ image'], ['gallery', '+ gallery'], ['quote', '+ quote'], ['list', '+ list'], ['demo', '+ note']].map(([t, l]) => `<button class="btn small" type="button" data-addblock="${t}">${l}</button>`).join('')}</div>
+      ${list([...P, 'blocks'], (b, j, bp) => blockEditor(b, bp, pr), { title: b => ({ text: 'text', quote: 'quote', list: 'list', image: 'image', gallery: 'gallery', video: 'video', demo: 'note' }[b.t] || b.t) + (b.h ? ' · ' + b.h : b.q ? ' · ' + b.q.slice(0, 40) : '') })}
+      <div class="adders">${[['text', '+ text'], ['image', '+ image'], ['gallery', '+ gallery'], ['video', '+ video'], ['quote', '+ quote'], ['list', '+ list'], ['demo', '+ note']].map(([t, l]) => `<button class="btn small" type="button" data-addblock="${t}">${l}</button>`).join('')}</div>
       <h3>the project itself</h3>
       <div class="row">${input('Link label (optional)', [...P, 'link', 'label'], { ph: 'open the prototype' })}${input('Link URL', [...P, 'link', 'url'], { type: 'url', ph: 'https://…' })}</div>
-      ${input('Short id (used for the bubble icon and file names)', [...P, 'id'], { help: 'flock, ruhi, ennore, kottakkal and museum have their own 3D icons; any other id gets a generic one.' })}
+      ${input('Short id (used for the bubble icon and file names)', [...P, 'id'], { help: 'flock, ruhi, ennore and kottakkal have their own 3D icons; any other id gets a generic one.' })}
       <div class="adders" style="margin-top:20px"><button class="btn" data-pmove="-1" type="button">↑ move project up</button><button class="btn" data-pmove="1" type="button">↓ move project down</button><button class="btn danger" data-pdel type="button">delete project</button></div>`;
     },
     exploration() {
@@ -364,7 +396,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
         <details><summary style="cursor:pointer;font-family:var(--pixel);font-size:11px;color:var(--navy);margin:6px 0 10px">its page ▸ picture and blocks (${r.blocks.length})</summary>
         ${imageField([...p, 'cover'], { prefix: fake.id })}
         ${list([...p, 'blocks'], (b, k, bp) => blockEditor(b, bp, fake), { title: b => b.t + (b.h ? ' · ' + b.h : '') })}
-        <div class="adders">${[['text', '+ text'], ['image', '+ image'], ['gallery', '+ gallery'], ['quote', '+ quote']].map(([t, l]) => `<button class="btn small" type="button" data-expblock="${j}|${t}">${l}</button>`).join('')}</div></details>`; }, { title: r => r.t || 'experiment' })}
+        <div class="adders">${[['text', '+ text'], ['image', '+ image'], ['gallery', '+ gallery'], ['video', '+ video'], ['quote', '+ quote']].map(([t, l]) => `<button class="btn small" type="button" data-expblock="${j}|${t}">${l}</button>`).join('')}</div></details>`; }, { title: r => r.t || 'experiment' })}
       <div class="adders"><button class="btn small" type="button" id="addReef">+ add an experiment</button></div>`;
     },
     about() {
@@ -453,6 +485,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
     if (b.t === 'demo') return `${input('Heading', [...p, 'h'])}${input('Text', [...p, 'p'], { area: 1, rows: 3 })}`;
     if (b.t === 'list') { b.items = b.items || []; return `${input('Heading', [...p, 'h'])}${pairs([...p, 'items'], 'item', 'description')}`; }
     if (b.t === 'image') return imageField(p, { prefix: pr.id });
+    if (b.t === 'video') return videoField(p, { prefix: pr.id || 'exp' });
     if (b.t === 'gallery') { b.items = b.items || []; return `${list([...p, 'items'], (it, k, ip) => imageField(ip, { prefix: pr.id }), { title: (it, k) => 'picture ' + (k + 1) })}<div class="adders"><button class="btn small" type="button" data-addpic="${p.join('.')}">+ picture</button><button class="btn small ghost" type="button" data-multipic="${p.join('.')}">+ several pictures at once…</button></div>`; }
     return `<p class="help">Unknown block type “${esc(b.t)}”.</p>`;
   }
@@ -466,13 +499,13 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
     renderSide();
     const k = view.k, m = $('#main');
     m.innerHTML = /^p\d+$/.test(k) ? PAGES.project(+k.slice(1)) : (PAGES[k] || PAGES.opening)();
-    wireInputs(m); wireLists(m); wirePairs(m); wireImages(m); wireExtras(m); setStatus();
+    wireInputs(m); wireLists(m); wirePairs(m); wireImages(m); wireVideos(m); wireExtras(m); setStatus();
   }
   function wireExtras(m) {
     const k = view.k;
     if (/^p\d+$/.test(k)) {
       const i = +k.slice(1), pr = C.projects[i];
-      $$('[data-addblock]', m).forEach(b => b.onclick = () => { const t = b.dataset.addblock; pr.blocks.push(t === 'gallery' ? { t, items: [{ src: '', cap: '' }] } : t === 'list' ? { t, h: '', items: [['', '']] } : t === 'image' ? { t, src: '', cap: '' } : t === 'quote' ? { t, q: '' } : { t, h: '', p: '' }); changed(); render(); setTimeout(() => m.scrollTo({ top: m.scrollHeight, behavior: 'smooth' }), 50); });
+      $$('[data-addblock]', m).forEach(b => b.onclick = () => { const t = b.dataset.addblock; pr.blocks.push(t === 'gallery' ? { t, items: [{ src: '', cap: '' }] } : t === 'list' ? { t, h: '', items: [['', '']] } : t === 'image' || t === 'video' ? { t, src: '', cap: '' } : t === 'quote' ? { t, q: '' } : { t, h: '', p: '' }); changed(); render(); setTimeout(() => m.scrollTo({ top: m.scrollHeight, behavior: 'smooth' }), 50); });
       $$('[data-addpic]', m).forEach(b => b.onclick = () => { getP(b.dataset.addpic.split('.').map(x => /^\d+$/.test(x) ? +x : x)).items.push({ src: '', cap: '' }); changed(); render(); });
       $$('[data-multipic]', m).forEach(b => b.onclick = () => { const f = $('#filePick'); f.value = ''; f.accept = 'image/*'; f.multiple = true; f.onchange = async () => { const g = getP(b.dataset.multipic.split('.').map(x => /^\d+$/.test(x) ? +x : x)); toast('preparing ' + f.files.length + ' images…'); for (const file of f.files) { const { blob, ext } = await shrinkImage(file); const pth = `assets/${slug(pr.id)}-${slug(file.name)}-${rid()}.${ext}`; addFile(pth, blob); g.items.push({ src: pth, cap: '' }); } f.multiple = false; g.items = g.items.filter(it => it.src || it.cap); changed({ soon: true }); render(); }; f.click(); });
       const ifl = $('[data-iconfilter]', m); if (ifl) ifl.onchange = () => { pr.iconFilter = ifl.value; changed(); };
@@ -488,7 +521,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
     $$('[data-sel]', m).forEach(el => el.onchange = () => { setP(el.dataset.sel.split('.'), el.value); changed(); });
     if (k === 'exploration') {
       $('#addReef').onclick = () => { C.home.reef.push({ t: '', k: '', p: '', blocks: [] }); changed(); render(); };
-      $$('[data-expblock]', m).forEach(b => b.onclick = () => { const [j, t] = b.dataset.expblock.split('|'); const r = C.home.reef[+j]; r.blocks = r.blocks || []; r.blocks.push(t === 'gallery' ? { t, items: [{ src: '', cap: '' }] } : t === 'image' ? { t, src: '', cap: '' } : t === 'quote' ? { t, q: '' } : { t, h: '', p: '' }); changed(); render(); });
+      $$('[data-expblock]', m).forEach(b => b.onclick = () => { const [j, t] = b.dataset.expblock.split('|'); const r = C.home.reef[+j]; r.blocks = r.blocks || []; r.blocks.push(t === 'gallery' ? { t, items: [{ src: '', cap: '' }] } : t === 'image' || t === 'video' ? { t, src: '', cap: '' } : t === 'quote' ? { t, q: '' } : { t, h: '', p: '' }); changed(); render(); });
       $$('[data-addpic]', m).forEach(b => b.onclick = () => { getP(b.dataset.addpic.split('.').map(x => /^\d+$/.test(x) ? +x : x)).items.push({ src: '', cap: '' }); changed(); render(); });
       $$('details', m).forEach((d, n) => { const key = 'exp-open-' + n; if (sessionStorage.getItem(key)) d.open = true; d.ontoggle = () => d.open ? sessionStorage.setItem(key, 1) : sessionStorage.removeItem(key); });
     }

@@ -554,7 +554,24 @@
   /* ---------------- work bubbles, floating over the road ---------------- */
   const workBubbles = [];
   function buildIcon(id, g) {
-    if (id === 'flock') { for (let k = -1; k <= 1; k++) { const r = new T.Group(); r.position.set(k * .9, -.9, k === 0 ? .3 : -.2); g.add(r); add(r, new T.CylinderGeometry(.35, .35, .2, 8), M.ink, 0, 0, 0); add(r, new T.CylinderGeometry(.03, .03, .9, 6), M.ink, 0, .5, 0); const head = add(r, new T.SphereGeometry(.26, 16, 12), M.white, 0, 1.05, 0, { outline: 1.12 }); const s2 = new T.Mesh(new T.TorusGeometry(.12, .025, 6, 12, Math.PI), M.ink); s2.rotation.z = Math.PI; s2.position.set(0, -.02, .24); head.add(s2); } }
+    if (id === 'flock') {   // Conditionals: one face that splits between a smile and a frown
+      const cv = document.createElement('canvas'); cv.width = cv.height = 256; const tx = new T.CanvasTexture(cv); tx.anisotropy = 4;
+      const disc = new T.Mesh(new T.CircleGeometry(1.7, 48), new T.MeshBasicMaterial({ map: tx, transparent: true, depthWrite: false })); disc.renderOrder = 8; g.add(disc);
+      g.userData.face = { disc, cv, tx, ctx: cv.getContext('2d'), last: -1 }; }
+    else if (id === 'sorrybot') {   // Sorry Bot: a ring face with gear eyes, a feather, and the printed apology
+      const face = new T.Group(); face.position.y = .3; g.add(face);
+      face.add(new T.Mesh(new T.TorusGeometry(.92, .1, 10, 48), tm(COL.ink)));
+      [-1, 1].forEach(k => { const gear = new T.Group(); gear.position.set(k * .42, .12, .02); face.add(gear);
+        add(gear, new T.CylinderGeometry(.17, .17, .06, 16), M.ink, 0, 0, 0, { rot: [Math.PI / 2, 0, 0] });
+        for (let j = 0; j < 9; j++) { const a = j / 9 * Math.PI * 2; add(gear, new T.BoxGeometry(.07, .08, .06), M.ink, Math.cos(a) * .2, Math.sin(a) * .2, 0, { rot: [0, 0, a] }); }
+        gear.userData.spin = k; });
+      const fe = add(face, new T.SphereGeometry(.1, 12, 8), M.white, 0, -.05, .04, { outline: 1.15 }); fe.scale.set(.7, 3, .25);
+      rod(face, V(0, .9, .03), V(0, .25, .03), .012, M.ink);
+      const cv = document.createElement('canvas'); cv.width = 128; cv.height = 192; const c = cv.getContext('2d');
+      c.fillStyle = '#fffdf6'; c.fillRect(0, 0, 128, 192); c.fillStyle = '#151515'; c.font = 'bold 30px monospace'; c.textAlign = 'center'; c.fillText('SORRY', 64, 46);
+      c.font = '13px monospace'; ['01010011', '01001111', '01010010', '01010010', '01011001'].forEach((b, i) => c.fillText(b, 64, 82 + i * 20));
+      const tick = new T.Mesh(new T.PlaneGeometry(.46, .69), new T.MeshBasicMaterial({ map: new T.CanvasTexture(cv), side: T.DoubleSide })); tick.position.set(0, -.98, .05); tick.rotation.x = -.15; g.add(tick);
+      g.userData.gears = face.children.filter(o => o.userData && o.userData.spin); }
     else if (id === 'ruhi') { add(g, new T.BoxGeometry(2, .5, 1.3), M.white, 0, -.4, 0, { edges: 1 }); for (let k = -2; k <= 2; k++) add(g, new T.BoxGeometry(.12, .52, 1.32), tm(COL.lav), k * .35, -.4, 0); add(g, new T.BoxGeometry(1.8, .4, 1.2), tm(COL.rose), .05, .05, .05, { edges: 1 }); for (let k = 1; k <= 3; k++) { const a = new T.Mesh(new T.TorusGeometry(.2 * k, .025, 6, 20, Math.PI * .6), M.ink); a.position.set(.2, .6, 0); a.rotation.z = Math.PI * .2; g.add(a); } }
     else if (id === 'ennore') { add(g, new T.CylinderGeometry(.6, .45, .9, 16, 1, true), M.white, 0, -.4, 0, { outline: 1.05 }); add(g, new T.CircleGeometry(.56, 16), M.ink, 0, -.02, 0, { rot: [-Math.PI / 2, 0, 0] }); const hd = new T.Mesh(new T.TorusGeometry(.6, .03, 6, 20, Math.PI), M.ink); hd.position.y = .05; g.add(hd); for (let k = 0; k < 4; k++) add(g, new T.SphereGeometry(.08, 8, 6), M.ink, -.2 + k * .15, -1.1 - (k % 2) * .2, .1); }
     else if (id === 'kottakkal') { add(g, new T.CylinderGeometry(.5, .5, .95, 16), tm(COL.mint), 0, -.35, 0, { outline: 1.06 }); add(g, new T.CylinderGeometry(.53, .53, .25, 16), tm(GREENS[3]), 0, .26, 0); add(g, new T.BoxGeometry(.75, .4, .02), M.white, 0, -.35, .5); const lf = new T.Shape(); lf.moveTo(0, 0); lf.quadraticCurveTo(.4, .3, .8, 0); lf.quadraticCurveTo(.4, -.3, 0, 0); const leaf = inked(flat(lf, .02), tm(GREENS[0])); leaf.position.set(.1, .45, 0); leaf.rotation.z = .6; g.add(leaf); }
@@ -665,6 +682,28 @@
   // work bubbles: one over the road at each stop, a little ahead of where the rider stops
   const resF = q => (CT.__files && CT.__files[q]) || q;
   // a project picture becomes a round duotone badge (navy shadows, warm paper highlights) so every image fits the film
+  // the Conditionals faces (8×8, as on the rovers)
+  const FACE_SMILE = [[1, 1], [6, 1], [0, 2], [2, 2], [5, 2], [7, 2], [0, 5], [7, 5], [1, 6], [6, 6], [2, 7], [3, 7], [4, 7], [5, 7]], FACE_ANGRY = [[0, 0], [1, 0], [6, 0], [7, 0], [2, 1], [5, 1], [1, 2], [2, 2], [5, 2], [6, 2], [1, 3], [2, 3], [5, 3], [6, 3], [2, 5], [3, 5], [4, 5], [5, 5], [1, 6], [6, 6]];
+  const FACE_SAD = [[2, 1], [5, 1], [1, 2], [6, 2], [1, 3], [2, 3], [5, 3], [6, 3], [2, 6], [3, 6], [4, 6], [5, 6], [1, 7], [6, 7]];
+  // the bubble: an LED panel behind frosted acrylic, a smile that turns angry and back
+  function drawSplitFace(F, t) {
+    const c = F.ctx, W = 256, M0 = 40, P = 22;
+    const cyc = (t % 5) / 5, ease = x => x * x * (3 - 2 * x);
+    const u = cyc < .42 ? 0 : cyc < .5 ? ease((cyc - .42) / .08) : cyc < .92 ? 1 : 1 - ease((cyc - .92) / .08);   // 0 smile · 1 angry
+    const key = Math.round(u * 30); if (key === F.last) return; F.last = key;
+    c.clearRect(0, 0, W, W);
+    c.save(); c.beginPath(); c.arc(128, 128, 122, 0, 7); c.clip();
+    c.fillStyle = '#2b2f37'; c.fillRect(0, 0, W, W);
+    const face = (pts, col, a) => { if (a <= .01) return; c.globalAlpha = a; c.fillStyle = col; c.shadowColor = col; c.shadowBlur = 22;
+      pts.forEach(([gx, gy]) => { c.beginPath(); c.arc(M0 + gx * P + 11, M0 + gy * P + 11, 9, 0, 7); c.fill(); }); c.globalAlpha = 1; c.shadowBlur = 0; };
+    face(FACE_SMILE, '#FFE24A', 1 - u); face(FACE_ANGRY, '#FF5252', u);
+    const gr = c.createRadialGradient(100, 80, 10, 128, 128, 140); gr.addColorStop(0, 'rgba(255,255,255,.26)'); gr.addColorStop(1, 'rgba(255,255,255,.08)');   // frosted acrylic
+    c.fillStyle = gr; c.fillRect(0, 0, W, W);
+    c.restore();
+    c.strokeStyle = '#151515'; c.lineWidth = 6; c.beginPath(); c.arc(128, 128, 122, 0, 7); c.stroke();
+    F.tx.needsUpdate = true;
+  }
+  const _fq = new T.Quaternion();
   function badgeTexture(src, mode, cb) {
     const img = new Image(); img.crossOrigin = 'anonymous';
     img.onload = () => { const S = 320, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d'); const k = Math.max(S / img.width, S / img.height); g.drawImage(img, (S - img.width * k) / 2, (S - img.height * k) / 2, img.width * k, img.height * k);
@@ -753,7 +792,9 @@
   const workStops = WORKP.slice(0, projects.length).map((p, i) => ({ id: 'work' + i, p, kind: 'work', i }));
   const solveX = (x) => { let a = P.dive + .005, b = seaP(.69); for (let k = 0; k < 40; k++) { const m = (a + b) / 2; if (fishAt(m, 0).x < x) a = m; else b = m; } return (a + b) / 2; };
   const EXP_P = solveX(EXX[2] + SX + 6.5);
-  const STOPS = [{ id: 'title', p: 0, kind: 'title' }, ...workStops, { id: 'exploration', p: EXP_P, kind: 'exploration' }, { id: 'about', p: ABOUT0, kind: 'about' }, { id: 'contact', p: 1, kind: 'contact' }];
+  const SHOW_EXP = (CT.site || {}).showExploration !== false && (H.reef || []).length > 0;   // exploration can be switched off in content.js
+  if (!SHOW_EXP) document.querySelectorAll('[data-go="exploration"]').forEach(el => el.remove());
+  const STOPS = [{ id: 'title', p: 0, kind: 'title' }, ...workStops, ...(SHOW_EXP ? [{ id: 'exploration', p: EXP_P, kind: 'exploration' }] : []), { id: 'about', p: ABOUT0, kind: 'about' }, { id: 'contact', p: 1, kind: 'contact' }];
   const CAPS = [
     [.012, .048, 'One day, the bowl felt small.'], [.052, .1, 'So I jumped, and grew legs on the way down.'],
     [.113, .144, 'Outside: a city, a road, and work to do.'],
@@ -1022,7 +1063,7 @@
   let viewers = [], viewerMax = null;
   const pad = (n, w) => String(n).padStart(w, '0');
   function mediaHTML(m) {
-    if (m.type === 'game') return `<section class="media" id="mediaSec"><h3>${esc(m.label || 'play it here')}</h3><div class="game" data-game="${esc(m.src)}"><div class="gcover"><button class="btn primary" type="button" data-gstart>▶ ${esc(UI.game)}</button><span>sound on · runs right here in the page</span></div></div><div class="vbar">${sym('⤢', 'full screen', 'data-gmax')}<a class="btn sym" href="${esc(m.src)}" target="_blank" rel="noopener" aria-label="open in a new tab" title="open in a new tab">↗</a></div></section>`;
+    if (m.type === 'game') return `<section class="media" id="mediaSec"><h3>${esc(m.label || 'play it here')}</h3><div class="game${m.phone ? ' phone' : ''}" data-game="${esc(m.src)}"><div class="gcover"><button class="btn primary" type="button" data-gstart>▶ ${esc(UI.game)}</button><span>sound on · runs right here in the page</span></div></div><div class="vbar">${sym('⤢', 'full screen', 'data-gmax')}<a class="btn sym" href="${esc(m.src)}" target="_blank" rel="noopener" aria-label="open in a new tab" title="open in a new tab">↗</a></div></section>`;
     const n = m.pages, src = i => RES(m.src.replace('{n}', pad(i, m.pad || 2)));
     return `<section class="media" id="mediaSec"><h3>${esc(m.label)}</h3><div class="viewer" data-n="${n}"><div class="stage"><img alt="" src="${src(1)}"><button class="nav prev" type="button" aria-label="Previous page">‹</button><button class="nav nextp" type="button" aria-label="Next page">›</button></div>
       <div class="vbar"><span class="count px">01 / ${pad(n, 2)}</span><span class="vsp"></span>${sym('⤢', 'full screen', 'data-vmax')}</div>
@@ -1059,13 +1100,32 @@
   function openPanel(i, toMedia, kind = 'work') {
     const LIST = kind === 'exp' ? (H.reef || []).map(expItem) : projects;
     const pr = LIST[i]; if (!pr) return; const was = panelOpen; panelOpen = true; curCase = i; curKind = kind; setMax(null);
-    const img = (o) => `<figure><div class="img">${o && o.src ? `<img src="${esc(RES(o.src))}" alt="${esc(o.cap || '')}">` : 'image'}</div>${o && o.cap ? `<figcaption>${esc(o.cap)}</figcaption>` : ''}</figure>`;
+    const isVid = s => /\.(mp4|webm|mov)(\?|$)/i.test(s || '');
+    const img = (o, ratio) => { const st = ratio ? ` style="aspect-ratio:${esc(ratio)}"` : '', cap = o && o.cap ? `<figcaption>${esc(o.cap)}</figcaption>` : '';
+      if (o && isVid(o.src)) return `<figure><div class="img vclip"${st}><video src="${esc(RES(o.src))}" autoplay muted loop playsinline preload="metadata"></video></div>${cap}</figure>`;
+      return `<figure><div class="img"${st}>${o && o.src ? `<img src="${esc(RES(o.src))}" alt="${esc(o.cap || '')}" loading="lazy">` : 'image'}</div>${cap}</figure>`; };
+    const kick = b => b.k ? `<div class="kick">${esc(b.k)}</div>` : '';
+    const vid = (o) => {   // an uploaded clip, or a YouTube / Vimeo link
+      const s = o.src || '', cap = o.cap ? `<figcaption>${esc(o.cap)}</figcaption>` : '';
+      let m = s.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([\w-]{6,})/);
+      if (m) return `<figure><div class="img vframe"><iframe src="https://www.youtube-nocookie.com/embed/${m[1]}?rel=0" title="${esc(o.cap || 'video')}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen loading="lazy"></iframe></div>${cap}</figure>`;
+      m = s.match(/vimeo\.com\/(?:video\/)?(\d+)/);
+      if (m) return `<figure><div class="img vframe"><iframe src="https://player.vimeo.com/video/${m[1]}?dnt=1" title="${esc(o.cap || 'video')}" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen loading="lazy"></iframe></div>${cap}</figure>`;
+      const loop = o.mode !== 'player';
+      return `<figure><div class="img vframe"${o.ratio ? ` style="aspect-ratio:${esc(o.ratio)}"` : ''}><video src="${esc(RES(s))}" ${loop ? 'autoplay muted loop playsinline' : 'controls playsinline'} preload="metadata"></video></div>${cap}</figure>`;
+    };
+    const inlineMedia = (pr.blocks || []).some(b => b.t === 'media');
     const blocks = (pr.blocks || []).map(b => {
-      if (b.t === 'text') return `<section><h3>${esc(b.h)}</h3><p>${esc(b.p)}</p>${b.d ? `<p class="deep">${esc(b.d)}</p>` : ''}</section>`;
+      if (b.t === 'media') return pr.media ? `<div class="wide">${mediaHTML(pr.media)}</div>` : '';
+      if (b.t === 'text') return `<section>${kick(b)}${b.h ? `<h3>${esc(b.h)}</h3>` : ''}<p>${esc(b.p)}</p>${b.d ? `<p class="deep">${esc(b.d)}</p>` : ''}</section>`;
       if (b.t === 'quote') return `<section><p class="pull">${esc(b.q)}</p></section>`;
-      if (b.t === 'list') return `<section><h3>${esc(b.h)}</h3><div class="items">${(b.items || []).map(it => `<div><b>${esc(it[0])}</b><span>${esc(it[1])}</span></div>`).join('')}</div></section>`;
-      if (b.t === 'image') return `<section class="wide">${img(b)}</section>`;
-      if (b.t === 'gallery') return `<section class="wide"><div class="gal">${(b.items || []).map(img).join('')}</div></section>`;
+      if (b.t === 'list') return `<section>${kick(b)}${b.h ? `<h3>${esc(b.h)}</h3>` : ''}<div class="items">${(b.items || []).map(it => `<div><b>${esc(it[0])}</b><span>${esc(it[1])}</span></div>`).join('')}</div></section>`;
+      if (b.t === 'image') return `<section class="wide${b.size ? ' ' + esc(b.size) : ''}">${img(b, b.ratio)}</section>`;
+      if (b.t === 'gallery') return `<section class="wide${b.size ? ' ' + esc(b.size) : ''}"><div class="gal${b.cols ? ' c' + b.cols : ''}">${(b.items || []).map(o => img(o, b.ratio)).join('')}</div>${b.cap ? `<p class="galcap">${esc(b.cap)}</p>` : ''}</section>`;
+      if (b.t === 'video') return b.src ? `<section class="wide${b.size ? ' ' + esc(b.size) : ''}">${vid(b)}</section>` : '';
+      if (b.t === 'facts') return (b.items || []).length ? `<section class="wide">${b.h ? `<h3>${esc(b.h)}</h3>` : ''}<dl class="facts">${b.items.map(f => `<div><dt>${esc(f[0])}</dt><dd>${esc(f[1])}</dd></div>`).join('')}</dl></section>` : '';
+      if (b.t === 'smiley') { const dot = (pts, col) => pts.map(([x, y]) => `<circle cx="${x * 24 + 12}" cy="${y * 24 + 12}" r="8.5" fill="${col}"/>`).join('');
+        return `<section class="smiley"><div class="ledpanel"><svg viewBox="0 0 192 192" role="img" aria-label="An LED face changing from a smile to sadness to anger"><defs><filter id="ledGlow" x="-30%%" y="-30%%" width="160%%" height="160%%"><feGaussianBlur stdDeviation="4.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><g filter="url(#ledGlow)"><g class="f f1">${dot(FACE_SMILE, '#FFE24A')}</g><g class="f f2">${dot(FACE_SAD, '#5FB4FF')}</g><g class="f f3">${dot(FACE_ANGRY, '#FF5252')}</g></g></svg><i class="screw s1"></i><i class="screw s2"></i><i class="screw s3"></i><i class="screw s4"></i></div>${b.cap ? `<p class="galcap">${esc(b.cap)}</p>` : ''}</section>`; }
       if (b.t === 'demo') return `<section class="note"><h3>${esc(b.h)}</h3><p>${esc(b.p)}</p></section>`;
       return '';
     }).join('');
@@ -1073,8 +1133,7 @@
     $('panelK').textContent = `${kind === 'exp' ? UI.exploreTitle + ' · ' : ''}${String(i + 1).padStart(2, '0')} / ${String(n).padStart(2, '0')}`;
     pBody.innerHTML = `<article class="wrap"><p class="kind px">${esc(pr.kind)}${pr.status ? ' · ' + esc(pr.status) : ''}${pr.year ? ' · ' + esc(pr.year) : ''}</p><h1>${esc(pr.title)}</h1><p class="line">${esc(pr.line)}</p>
       ${pr.link && pr.link.url && !pr.media ? `<p style="margin-top:18px"><a class="btn primary" href="${esc(pr.link.url)}" target="_blank" rel="noopener">${esc(pr.link.label || 'open')} ↗</a></p>` : ''}
-      ${(pr.facts || []).length ? `<dl class="facts">${pr.facts.map(f => `<div><dt>${esc(f[0])}</dt><dd>${esc(f[1])}</dd></div>`).join('')}</dl>` : ''}
-      ${pr.media ? `<div class="wide">${mediaHTML(pr.media)}</div>` : (pr.cover && pr.cover.src ? `<section class="wide">${img(pr.cover)}</section>` : '')}${blocks}
+      ${pr.media && !inlineMedia ? `<div class="wide">${mediaHTML(pr.media)}</div>` : (!pr.media && pr.cover && pr.cover.src ? `<section class="wide">${img(pr.cover)}</section>` : '')}${blocks}${(pr.facts || []).length ? `<section class="wide"><h3>Details</h3><dl class="facts">${pr.facts.map(f => `<div><dt>${esc(f[0])}</dt><dd>${esc(f[1])}</dd></div>`).join('')}</dl></section>` : ''}
       <nav class="next" aria-label="other projects"><button class="btn" id="pPrev" type="button" aria-label="previous project: ${esc(prv.title)}">← <span>${esc(prv.title)}</span></button><button class="btn" id="pNext" type="button" aria-label="next project: ${esc(nx.title)}"><span>${esc(nx.title)}</span> →</button></nav></article>`;
     panel.dataset.filter = CT.site.imgFilter || 'film';
     viewers = []; if (pr.media) { const a = bindViewer(pBody, pr.media); if (a) viewers.push(a); }
@@ -1145,7 +1204,7 @@
   let fishPoke = 0, rvSpin = 0;
   function hitAt(e) {
     _nd.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(_nd, cam);
-    const roots = [fish, rv, ...parked.map(v => v.g), ...workBubbles.map(b => b.g)].filter(o => o.visible && (o !== rv || room.visible) && city.visible).concat(sea.visible ? exBubbles.map(b => b.g) : []);
+    const roots = [fish, rv, ...parked.map(v => v.g), ...workBubbles.map(b => b.g)].filter(o => o.visible && (o !== rv || room.visible) && city.visible).concat(sea.visible && SHOW_EXP ? exBubbles.map(b => b.g) : []);
     const h = ray.intersectObjects(roots, true)[0]; if (!h) return null;
     let o = h.object; while (o && !roots.includes(o)) o = o.parent; return o;
   }
@@ -1314,10 +1373,10 @@
     _q.copy(p < P.land ? V(1, 1, -12) : fish.position); sun.position.copy(_q).add(_w.set(cur.sx, cur.sy, cur.sz)); sun.target.position.copy(_q);
 
     // ---- ambient life
-    workBubbles.forEach(b => { const nb = 1 - sm(.004, .04, Math.abs(p - WORKP[b.i])); b.g.position.y = b.y + Math.sin(t * .8 + b.ph) * .25; b.g.scale.setScalar(1 + nb * .06 + Math.sin(t * 1.6 + b.ph) * .012); b.icon.rotation.y = t * .4 + b.ph; if (b.icon.userData.disc) b.icon.userData.disc.quaternion.copy(cam.quaternion);
+    workBubbles.forEach(b => { const nb = 1 - sm(.004, .04, Math.abs(p - WORKP[b.i])); b.g.position.y = b.y + Math.sin(t * .8 + b.ph) * .25; b.g.scale.setScalar(1 + nb * .06 + Math.sin(t * 1.6 + b.ph) * .012); b.icon.rotation.y = t * .4 + b.ph; if (b.icon.userData.gears) b.icon.userData.gears.forEach(o => o.rotation.z = t * 1.4 * o.userData.spin); if (b.icon.userData.disc) b.icon.userData.disc.quaternion.copy(cam.quaternion); if (b.icon.userData.face) { const F = b.icon.userData.face; F.disc.quaternion.copy(b.icon.getWorldQuaternion(_fq).invert()).multiply(cam.quaternion); if (nb > 0 || F.last < 0) drawSplitFace(F, t); }
       b.ring.quaternion.copy(cam.quaternion); b.shadow.scale.setScalar(.9 + Math.sin(t * .8 + b.ph) * .06); });
     if (cur.lamps > .05) lampFlies.forEach(f => { f.a += f.w * dt; f.sp.position.set(f.h.x + Math.cos(f.a) * f.r + Math.sin(t * 7 + f.ph) * .05, f.h.y - .1 + Math.sin(f.a * 1.7 + f.ph) * .25, f.h.z + Math.sin(f.a) * f.r); });
-    exBubbles.forEach(b => { b.g.position.y = b.y + Math.sin(t * .8 + b.ph) * .3; b.icon.rotation.y = t * .5 + b.ph; });
+    exBubbles.forEach(b => { b.g.visible = SHOW_EXP; b.g.position.y = b.y + Math.sin(t * .8 + b.ph) * .3; b.icon.rotation.y = t * .5 + b.ph; });
     kelp.forEach((k, i) => k.rotation.z = Math.sin(t * .8 + i) * .08);
     school.forEach(s => { s.a += s.sp * dt; s.g.position.set(s.cx + Math.cos(s.a) * s.r, -11 + s.y + Math.sin(s.a * 2) * .5, -18 + Math.sin(s.a) * s.r * .6); s.g.rotation.y = -s.a - Math.PI / 2; });
     clouds.children.forEach((c, i) => c.position.x += dt * (.3 + i * .05));
